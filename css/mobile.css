@@ -1,0 +1,48 @@
+/* Phone / touch overrides. Loaded last.
+   1) Performance: no infinite SVG/CSS repaint loops on the home screen, no blur layers over the live canvas.
+   2) Ergonomics: finger-sized HUD buttons.
+   3) Home screen: a calm layout — emblem, wordmark, one big button, two small ones, one progress line. */
+
+@media (pointer: coarse) {
+  /* these animate *inside* an SVG / filtered element, forcing a full re-raster + drop-shadow every frame */
+  .menu-aurora { animation: none; inset: 0; }
+  .bm-rays, .bm-flame, .bm-gem, .bm-facet, .bm-glint { animation: none !important; }
+  .brand-mark { filter: none; }
+  .sigil { animation: none; }
+
+  /* HUD: 40px was under the 48dp touch-target guideline, and Undo/Restart sat only 10px apart */
+  .pill { width: 46px; height: 46px; }
+  .pill-spacer { width: 46px; }
+  .pill svg { width: 20px; height: 20px; }
+  .hud-top { gap: 10px; }
+  .hud-right { gap: 12px; }
+}
+
+@media (max-width: 879px) {
+  .hud-top { padding: 12px 14px; }
+  .hud-left { flex: 1; min-width: 0; gap: 12px; }
+  .level-label { font-size: 11px; letter-spacing: 1.6px; }
+
+  /* ---------- Home screen ---------- */
+  .menu { padding: 24px 32px calc(48px + env(safe-area-inset-bottom, 0px)); }
+  .menu-inner {
+    max-width: 340px;
+    padding: 0;
+    background: none;
+    border: 0;
+    box-shadow: none;
+  }
+  .menu-inner::before { display: none; }
+  .brand { margin-bottom: 40px; }
+  .brand-mark { width: 92px; height: 92px; margin-bottom: 8px; filter: drop-shadow(0 0 18px rgba(251, 191, 36, 0.35)); }
+  .brand-title { font-size: clamp(40px, 12.5vw, 52px); }
+  .brand-quip { display: none; }          /* Iri already talks; a second tagline was just noise */
+  .menu-foot { display: none !important; } /* was clipped at the screen edges on phones */
+  .menu-actions { gap: 14px; }
+  .btn-primary { min-height: 68px; }
+  .menu-row { gap: 12px; }
+  .menu-row .btn { min-height: 56px; font-size: 12px; letter-spacing: 2px; }
+  .menu-progress { margin-top: 30px; }
+  .progress-track { height: 2px; }
+  .menu-progress p { margin-top: 12px; font-size: 11px; letter-spacing: 1.4px; }
+}

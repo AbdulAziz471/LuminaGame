@@ -1,0 +1,119 @@
+# Lumina: Light the Path
+
+Minimalist light-reflection puzzle game. HTML5 Canvas + vanilla JS (ES modules), no libraries, no assets.
+
+## Run
+
+ES modules don't load from `file://`, so serve the folder:
+
+```bash
+python -m http.server 8765
+```
+
+Then open http://localhost:8765 (on a phone on the same Wi-Fi: `http://<your-PC-IP>:8765`).
+
+## Game flow
+
+Main menu → Level select (3 chapters × 8 levels) → Play → Pause / Victory → Next level.
+
+- **Progress** is saved in `localStorage` (`lumina_save_v1`): stars, best moves and bounces per level, settings, story beats already seen, and the exact mirror angles of an unfinished level, so **Continue** resumes exactly where you left off (mid-level session first, otherwise the first incomplete level — replaying an earlier stage no longer moves this pointer).
+- **Stars:** 3★ at or under par (fewest mirrors that must be turned), 2★ up to 2× par, 1★ otherwise.
+- **Undo:** the HUD's undo button reverts the last completed rotation (up to `UNDO_DEPTH` moves).
+- **Unlocking:** each level unlocks the next.
+- **Story:** each chapter opens and closes with a short narrated beat (Iri, guiding the player through the Vale) — see `js/story/`.
+- **Back:** Escape (desktop) or the Android back button (under Capacitor) closes the top-most screen, including an in-progress story beat.
+- **Graphics quality:** Settings → High-detail effects toggles the shadowBlur/extra-glow render path; defaults to an auto device-based guess (`js/core/Quality.js`) for older/budget Android hardware.
+
+## Structure
+
+Every stage, system and screen lives in its own file. Nothing imports "up" the tree except through `config.js`.
+
+```
+index.html              shell: canvas + #ui root, loads js/main.js
+css/
+  base.css              tokens, shell, chapter-themed background variables
+  components.css        pills, buttons, toggles, chips, tags
+  iri.css               Iri's speech bubble + victory quote + menu tagline
+fonts/                  Michroma (UI headings) · Cinzel Decorative (the LUMINA wordmark, SIL OFL)
+icons/                  emblem.svg · app-icon.svg · icon-180/192/512.png  (generated: node tools/make-icons.mjs)
+manifest.webmanifest    installable-app metadata (name, colours, icons)
+  screens/              one file per screen: menu · level-select · hud · panels · victory · story · rotate-prompt
+js/
+  main.js               boot only (creates App, shows a friendly error if it can't start)
+  config.js             all tuning constants
+  app/
+    App.js              screen flow, saving, wiring Game events -> Iri
+    scoring.js          star rules (3 at par, 2 up to 2x par)
+  core/
+    Storage.js  Viewport.js  Haptics.js  Motion.js  Quality.js
+    Events.js           tiny pub/sub (Game announces, Iri/audio listen)
+    Audio.js            core cues (snap, chime, stars, victory)
+    audio/humorSfx.js   boing · yawn · squeak · sigh · giggle · pop
+    audio/voice.js      Iri's talking blips
+  game/
+    Game.js             orchestration only: load, input hooks, undo, win, events
+    entities.js         factories for emitters / mirrors / crystals (incl. face state)
+    mirrorPhysics.js    drag-follow + snap spring + squash
+    crystalLogic.js     glow, wake/sleep reactions, blinking, pupils, victory dance
+    RayCaster.js  Input.js  Particles.js (sparks + confetti pool)
+    scene/demoScene.js  the self-playing scene behind menus
+    fx/Shake.js         trauma-based screen shake
+    fx/spring.js        damped spring used by every squash & bounce
+  levels/
+    index.js            assembles chapters in play order
+    levels.js           back-compat shim (re-exports index.js)
+    chapters/           dawn.js · monolith.js · twin.js  (AUTO-GENERATED, one file per chapter)
+  story/
+    content.js          registry;  chapters/dawn.js · monolith.js · twin.js hold the text
+    Story.js            which beat is due next (pure logic)
+  personality/
+    lines.js            EVERYTHING Iri can say, by trigger. Edit her voice here
+    quips.js            one-liner per level, shown the first time it opens
+    Iri.js              when to speak: cooldowns, idle nudges, once-per-level jokes
+  render/
+    Renderer.js         frame composer (layer order documented at the top)
+    themes.js           per-chapter palette: beam, background, dust, confetti
+    assets.js  drawBoard.js  drawBeam.js  drawMirror.js  drawEmitter.js  drawCrystal.js
+    drawFaces.js        crystal faces, mirror googly eyes, emitter eyes, snoring z's
+    drawAmbient.js      floating light motes
+    drawParticles.js    sparks + confetti
+  ui/
+    dom.js  MenuScreen.js  LevelSelectScreen.js  HUD.js  PauseOverlay.js
+    VictoryOverlay.js  SettingsOverlay.js  StoryOverlay.js
+    IriBubble.js        speech bubble + flame avatar + typewriter
+    BrandMark.js        the emblem (crystal lantern + Iri), built from maths; also feeds tools/make-icons.mjs
+tools/
+  generate-levels.mjs   writes js/levels/chapters/*.js
+  specs/                dawn.mjs · monolith.mjs · twin.mjs  (what each chapter contains)
+  lib/search.mjs        candidate builder + brute-force search
+  solver.mjs  verify-levels.mjs
+legacy/
+  lumina-single-file.html   the original one-file version
+```
+
+## Personality (v1.1)
+
+Iri reacts to what you do. `Game` emits events (`crystal`, `blocked`, `dizzy`, `overPar`, `undo`, `snap`, `win`); `App` forwards them to `Iri`, which decides whether to speak (cooldowns, priorities, idle escalation) and picks a line from `personality/lines.js`. Players can silence her in Settings -> Iri chatter.
+
+- Crystals sleep (closed eyes, floating z's), yawn awake, follow your mirrors with their eyes, blink, and dance when you win.
+- Mirrors have googly eyes and squash/stretch on snap; locked golden mirrors wear a permanent scowl.
+- Each chapter has its own colour world (`render/themes.js`): dawn coral, monolith violet, twin-suns teal + orange.
+- Win = screen shake + colour flash + confetti + a line from Iri on the victory card.
+
+To add a chapter: spec in `tools/specs/`, register it in `tools/generate-levels.mjs` and `js/levels/index.js`, add a `story/chapters/` file + `render/themes.js` entry + `personality/quips.js` lines.
+
+## Levels
+
+Levels are generated backwards from a guaranteed solution, then decorated with fixed mirrors, decoys and obsidian blocks.
+Every level is brute-force solved.
+
+```bash
+node tools/generate-levels.mjs   # edit the CHAPTERS specs in this file, then regenerate
+node tools/verify-levels.mjs     # check all levels
+```
+
+Level files land in `js/levels/chapters/`. Level pieces: `emitters` (x, y, dx, dy), `mirrors` (x, y, a° [, fixed]), `crystals` (x, y), `obstacles` (x, y, w, h), on an 800×1200 board.
+
+## Story
+
+Iri — the last burning fragment of the Vale's First Light — narrates a short beat when a chapter opens and again when it closes, keyed off `CHAPTERS[i].id` in `js/levels/levels.js` ('dawn' / 'monolith' / 'twin'). All text lives in `js/story/chapters/<id>.js` as plain data (assembled by `js/story/content.js`) (speaker, an array of paragraph "pages", and a CTA label for the last page); `js/story/Story.js` is the pure-logic side that decides when a beat is due and records it as seen in the save file, and `js/ui/StoryOverlay.js` is the only piece that touches the DOM. To extend the story for a new chapter, add a `STORY[chapterId]` entry — the intro/outro hooks in `main.js` (`startLevel`, `next`, `goMenu`, `goLevels`) need no changes.
